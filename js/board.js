@@ -268,10 +268,11 @@
     }
 
     // Staand scherm: vul de breedte met het eiland. Liggend: ook de kastelen in beeld.
-    fit() {
+    fit(wide = this.wide || false) {
+      this.wide = wide;
       const w = innerWidth, h = innerHeight;
-      const k = w < h ? w / 1760 : Math.min(w / 2560, h / 2080);
-      this.size = w < h || h < 500 ? 1.35 : 1.12; // kleine schermen: grotere ridders
+      const k = w < h ? w / (wide ? 2720 : 1760) : Math.min(w / 2720, h / 2080);
+      this.size = w < h || h < 500 ? (wide && w < h ? 1.6 : 1.35) : 1.12; // kleine schermen: grotere ridders
       const vw = w / k, vh = h / k;
       this.svg.setAttribute('viewBox', `${-vw / 2} ${-vh / 2 - (w < h ? 40 : 75)} ${vw} ${vh}`);
       if (this.pawns) this.pawns.flat().forEach(p => this.place(p, p.u, p.v, 0, p.k));
@@ -506,17 +507,12 @@
     }
 
     setMovable(seat, list) {
-      if (this.ghost) { this.ghost.remove(); this.ghost = null; }
-      // Een pion opzetten kan ook via de brug: op een telefoon valt het kasteel soms buiten beeld
-      const base = list.find(i => this.pawns[seat][i].pos === R.BASE);
-      if (base !== undefined) {
-        const g = this.ghost = document.createElementNS(NS, 'g'), [u, v] = R.rot([-2.7, -7], seat);
-        g.setAttribute('class', 'pawn can ghost'); g.innerHTML = knight(COLORS[seat], seat);
-        g.setAttribute('transform', `translate(${X(u, v)},${Y(u, v, 5)}) scale(${this.size})`);
-        g.addEventListener('click', () => this.onPick(base)); this.svg.append(g);
-      }
+      // Elke ridder op een speelbaar veld is te kiezen, ook alle ridders in het kasteel
+      const spots = list.map(i => this.pawns[seat][i].pos);
+      // Op een staand scherm vallen het rode en groene kasteel buiten beeld: dan even uitzoomen
+      this.fit(spots.includes(R.BASE) && seat % 2 === 0);
       this.pawns.flat().forEach(p => {
-        const on = p.s === seat && list.includes(p.i);
+        const on = p.s === seat && spots.includes(p.pos);
         p.el.classList.toggle('can', on);
         if (on) { p.el.setAttribute('tabindex', '0'); p.el.setAttribute('role', 'button'); p.el.setAttribute('aria-label', T('Ridder {n} verzetten', { n: p.i + 1 })); }
         else ['tabindex', 'role', 'aria-label'].forEach(a => p.el.removeAttribute(a));

@@ -94,8 +94,11 @@
     return true;
   }
 
+  // g.moves noemt een pion per veld; elke andere eigen pion op dat veld mag net zo goed
+  const canMove = (g, pawn) => g.moves.some(i => g.pawns[g.turn][i] === g.pawns[g.turn][pawn]);
+
   function move(g, opts, pawn) {
-    if (g.stage !== 'move' || !g.moves.includes(pawn)) return false;
+    if (g.stage !== 'move' || !canMove(g, pawn)) return false;
     const seat = g.turn, die = g.dice[seat], from = g.pawns[seat][pawn];
     const to = target(g, opts, seat, pawn, die);
     const hits = hitsAt(g, opts, seat, to);
@@ -148,6 +151,6 @@
     return best;
   }
 
-  const api = { BASE, LAST, CROWN, QUARTER, SAFE_CELL, PATH, rot, cellOf, absCell, newGame, legalMoves, autoRoll, target, hitsAt, isSafe, roll, move, botMove, active };
+  const api = { BASE, LAST, CROWN, QUARTER, SAFE_CELL, PATH, rot, cellOf, absCell, newGame, legalMoves, canMove, autoRoll, target, hitsAt, isSafe, roll, move, botMove, active };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

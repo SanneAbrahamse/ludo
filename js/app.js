@@ -31,55 +31,7 @@
   }
 
   /* ---------- geluid ---------- */
-  let audio = null, sound = store.get('sound') !== 'uit';
-  function beep(f, len = .07, type = 'triangle', vol = .12, slide = 0) {
-    if (!sound || !audio) return;
-    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + len);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
-  }
-  addEventListener('pointerdown', () => { if (!audio && window.AudioContext) audio = new AudioContext(); if (audio && audio.state === 'suspended') audio.resume(); });
-  // Een stem: zaagtand door twee klankfilters, zodat het als "oeh" of "aah" klinkt
-  function voice(from, to, len, f1 = 650, f2 = 1050, vol = .5) {
-    if (!sound || !audio) return;
-    const t = audio.currentTime, o = audio.createOscillator(), wob = audio.createOscillator(), wg = audio.createGain(), g = audio.createGain();
-    const p = .85 + Math.random() * .35; // elke ridder klinkt anders
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(from * p, t); o.frequency.exponentialRampToValueAtTime(to * p, t + len);
-    wob.frequency.value = 11; wg.gain.value = from * .05; wob.connect(wg).connect(o.frequency);
-    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + .05); g.gain.setValueAtTime(vol, t + len * .55); g.gain.exponentialRampToValueAtTime(.001, t + len);
-    for (const [f, q] of [[f1, 5], [f2, 8]]) { const b = audio.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; o.connect(b).connect(g); }
-    g.connect(audio.destination); o.start(t); wob.start(t); o.stop(t + len); wob.stop(t + len);
-  }
-  function noise(len, f, to, vol = .35) {
-    if (!sound || !audio) return;
-    const t = audio.currentTime, n = Math.floor(audio.sampleRate * len), buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
-    const s = audio.createBufferSource(), b = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = buf; g.gain.value = vol;
-    b.type = 'lowpass'; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + len);
-    s.connect(b).connect(g).connect(audio.destination); s.start(t);
-  }
-  // Koperblazers: twee licht ontstemde zaagtanden waarvan de klank openspringt
-  function brass(f, at, len, vol = .13) {
-    const t = audio.currentTime + at, b = audio.createBiquadFilter(), g = audio.createGain();
-    b.type = 'lowpass'; b.Q.value = 2; b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f * 5, t + .05); b.frequency.linearRampToValueAtTime(f * 3, t + len);
-    g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.setValueAtTime(vol * .8, t + len * .7); g.gain.linearRampToValueAtTime(.001, t + len);
-    for (const d of [-5, 5]) { const o = audio.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(b); o.start(t); o.stop(t + len); }
-    b.connect(g).connect(audio.destination);
-  }
-  const SOUNDS = {
-    horn: () => { if (sound && audio) [[392, 0, .13], [392, .15, .13], [523, .3, .2], [659, .52, .55], [523, .52, .55]].forEach(n => brass(...n)); }, // uit het kasteel
-    stab: () => { noise(.12, 5000, 900); voice(260, 85, .95); },       // "aaargh"
-    moan: () => voice(150, 95, .6, 400, 800),                          // "oeh"
-    kick: () => { beep(150, .14, 'square', .16, 50); voice(330, 210, .6); },
-    splash: () => { noise(.75, 4200, 350, .6); setTimeout(() => [500, 640, 420].forEach((f, i) => setTimeout(() => beep(f, .08, 'sine', .12, f * 1.7), i * 110)), 350); },
-    launch: () => { beep(120, .12, 'square', .16, 60); voice(240, 720, .8, 750, 1250); },
-    fall: () => beep(1300, .4, 'sine', .08, 260),
-    thud: () => { noise(.16, 420, 80, .7); voice(170, 100, .35, 450, 850); },
-    squash: () => { beep(420, .22, 'sawtooth', .1, 60); noise(.15, 900, 150); voice(210, 120, .5, 350, 750); },
-    pop: () => beep(300, .12, 'sine', .15, 900)
-  };
-  const tock = kind => SOUNDS[kind] ? SOUNDS[kind]() : beep(330 + Math.random() * 60);
+  let sound = Sound.on = store.get('sound') !== 'uit';
   function drawSound() {
     $('btn-sound').innerHTML = `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z" fill="#fff"/>${sound ? '<path d="M16 8q3 4 0 8M18.500 5.500q5 6.500 0 13" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' : '<path d="M16 9l6 6M22 9l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
     $('btn-sound').setAttribute('aria-label', T(sound ? 'Geluid uitzetten' : 'Geluid aanzetten'));
@@ -165,7 +117,7 @@
       if (state && state.phase === 'lobby') { queue = []; break; }
       board.setMovable(-1, []);
       if (shown !== null && g.ev.n === shown + 1 && !document.hidden && queue.length < 4) {
-        if (g.ev.type === 'roll') await rollAnim(s); else if (g.ev.type === 'move') { await board.animateMove(g.ev, tock); moveNote(s); }
+        if (g.ev.type === 'roll') await rollAnim(s); else if (g.ev.type === 'move') { await board.animateMove(g.ev, Sound.play); moveNote(s); }
         board.setPawns(g.pawns);
       } else if (g.ev.n !== shown) { board.setPawns(g.pawns); for (let i = 0; i < 4; i++) drawDie(i, g.dice[i]); }
       shown = g.ev.n; drawBadges(s);
@@ -184,7 +136,7 @@
   // sent onthoudt welke beurt al verstuurd is; na 2,5 seconde zonder antwoord mag het opnieuw
   function once() { const n = state.g.ev.n; if (sent && sent.n === n && Date.now() - sent.t < 2500) return false; sent = { n, t: Date.now() }; return true; }
   function rollDie() { if (myRoll() && once()) send({ t: 'roll', n: state.g.ev.n }); }
-  function pick(p) { if (!busy && state && state.g.moves.includes(p) && once()) send({ t: 'move', p, n: state.g.ev.n }); }
+  function pick(p) { if (!busy && state && R.canMove(state.g, p) && once()) send({ t: 'move', p, n: state.g.ev.n }); }
 
   /* ---------- spelbeeld ---------- */
   const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -196,17 +148,15 @@
     const { seat, die, none, again } = s.g.ev;
     drawBadges({ ...s, g: { ...s.g, turn: seat, stage: 'busy' } });
     const box = document.querySelector(`#badges [data-seat="${seat}"]`); box.classList.add('rolling');
-    for (let i = 0; i < 7; i++) { drawDie(seat, 1 + Math.floor(Math.random() * 6)); beep(180 + Math.random() * 160, .04, 'square', .05); await new Promise(r => setTimeout(r, 70)); }
-    box.classList.remove('rolling'); drawDie(seat, die); if (die === 6) { beep(660, .12); setTimeout(() => beep(880, .18), 110); }
+    for (let i = 0; i < 7; i++) { drawDie(seat, 1 + Math.floor(Math.random() * 6)); Sound.play('rattle'); await new Promise(r => setTimeout(r, 70)); }
+    box.classList.remove('rolling'); drawDie(seat, die); if (die === 6) Sound.play('six');
     if (none && seat === mySeat()) toast(T(again ? (die === 6 ? 'Geen zet mogelijk. Wel nog een keer gooien.' : 'Geen 6. Je mag nog een keer.') : 'Geen zet mogelijk.'), 1700);
     await new Promise(r => setTimeout(r, none ? 750 : 400)); // even laten zien wat er gegooid is
   }
-  const HITS = ['spiest {wie} aan de speer!', 'trapt {wie} het water in!', 'slaat {wie} de lucht in!', 'plet {wie} als een pannenkoek!'];
   function moveNote(s) {
-    const { seat, hits, to, finished } = s.g.ev, me = mySeat(), n = i => s.seats[i].name;
-    if (hits.length) { const v = hits[0][0]; toast(T((seat === me ? 'Je ' : '{doe} ') + HITS[s.g.ev.fx || 0], { doe: n(seat), wie: v === me ? T('jou') : n(v) }), 3000); }
-    else if (finished) toast(seat === me ? T('Al je ridders zijn binnen!') : T('{naam} heeft alle ridders binnen.', { naam: n(seat) }));
-    if (to === R.CROWN) [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .16), i * 100));
+    const { seat, to, finished } = s.g.ev, me = mySeat(), n = i => s.seats[i].name;
+    if (finished) toast(seat === me ? T('Al je ridders zijn binnen!') : T('{naam} heeft alle ridders binnen.', { naam: n(seat) }));
+    if (to === R.CROWN) Sound.play('crown');
   }
   function drawBadges(s) {
     const g = s.g, me = s.seats.findIndex(x => x.cid === cid), wrap = $('badges');
@@ -289,7 +239,7 @@
   $('btn-share').onclick = share; $('btn-start').onclick = () => host && host.start(); $('btn-again').onclick = () => host && host.again();
   const askLeave = () => isHost() && !state.local ? ask(T('Als jij weggaat, stopt het spel voor iedereen.'), T('Spel stoppen'), leave) : ask(T('Wil je dit spel verlaten?'), T('Verlaten'), leave);
   $('btn-home').onclick = askLeave; $('btn-lobby-leave').onclick = askLeave; $('btn-done-leave').onclick = askLeave;
-  $('btn-sound').onclick = () => { sound = !sound; store.set('sound', sound ? 'aan' : 'uit'); drawSound(); };
+  $('btn-sound').onclick = () => { sound = Sound.on = !sound; store.set('sound', sound ? 'aan' : 'uit'); drawSound(); };
   addEventListener('keydown', e => { if (e.key === ' ' && myRoll() && !$('ask').open && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); rollDie(); } });
   addEventListener('hashchange', () => { const c = cleanCode(location.hash.slice(1)); if (c.length === 5 && c !== room && !state) home(c); });
 

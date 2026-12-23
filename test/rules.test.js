@@ -31,7 +31,7 @@ assert(R.autoRoll(g));
 
 // Loopt er al een pion, dan is opzetten een keuze
 R.roll(g, opts, 6); assert.deepStrictEqual(g.moves, [0, 1]);
-R.move(g, opts, 1); assert.deepStrictEqual(g.pawns[0], [0, 0, -1, -1]); // samen op een veld mag
+R.move(g, opts, 3); assert.deepStrictEqual(g.pawns[0], [0, -1, -1, 0]); // samen op een veld mag
 assert(!R.autoRoll(g));
 R.roll(g, opts, 3); assert.deepStrictEqual(g.moves, [0]); // gestapeld = een keuze
 g = R.newGame(seats(2), opts);

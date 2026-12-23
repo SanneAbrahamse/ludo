@@ -80,7 +80,7 @@ dialog { border: 6px solid #ffcb05; border-radius: 24px; padding: 22px; width: m
 
 #name.missing { border-color: #d90404; animation: shake .35s; }
 @keyframes shake { 25%, 75% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
-.ghost .body { opacity: .7; }
+.props > g:not(.pawn) { pointer-events: none; }
 .unarmed .spear { display: none; }
 .arm { display: none; }
 .pawn:not(.guarded) .arm { display: block; }
