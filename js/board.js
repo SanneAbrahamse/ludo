@@ -411,7 +411,8 @@
           this.place(v, from[i][0] + (a.u + du - from[i][0]) * q, from[i][1] + (a.v + du - from[i][1]) * q, Math.max(0, z * q), v.k);
         });
       };
-      await this.anim(170, t => set(0, -70 * (1 - t), t * t, 0)); sound('stab');
+      sound('stab'); // de klap valt samen met het raken
+      await this.anim(170, t => set(0, -70 * (1 - t), t * t, 0));
       await this.anim(380, t => set(52 * t, 0, 1, Math.sin(t * 20) * 8));
       await this.anim(650, t => set(52 + Math.sin(t * 16) * 3, 0, 1, Math.sin(t * 34) * 16));
       sound('moan');
@@ -520,7 +521,7 @@
     }
   }
   // Hoe lang duurt een gebeurtenis op het scherm? De spelleider wacht daarop.
-  Board.duration = ev => ev.type === 'roll' ? (ev.none ? 1300 : 950) : ev.type === 'move'
+  Board.duration = ev => ev.type === 'roll' ? (ev.none ? 1680 : 1330) : ev.type === 'move'
     ? (ev.from === R.BASE ? 720 : (ev.to - ev.from) * 200) + (ev.hits.length ? [2250, 2550, 2350, 2700][ev.fx || 0] : 0) + 150 : 300;
   // Losse plaatjes voor de speluitleg
   const pic = (box, html) => `<svg viewBox="${box}" aria-hidden="true">${html}</svg>`;

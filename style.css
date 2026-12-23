@@ -38,7 +38,7 @@ button { cursor: pointer; border: 0; }
 .die i { border-radius: 50%; margin: 4%; } .die i.on { background: radial-gradient(circle at 60% 65%, #4a5164, #10141d 60%); box-shadow: inset 1px 2px 2px #000; }
 .go .disc { animation: pulse .7s ease-in-out infinite alternate; }
 @keyframes pulse { to { transform: scale(1.12); box-shadow: 0 0 0 8px #ffffff88; } }
-.rolling .die { animation: spin .5s linear; }
+.rolling .die { animation: spin .45s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .tools { position: fixed; z-index: 3; top: max(12px, env(safe-area-inset-top)); left: calc(clamp(104px, 17vmin, 176px) + 22px + env(safe-area-inset-left)); display: flex; gap: 8px; }

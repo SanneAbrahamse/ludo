@@ -148,7 +148,8 @@
     const { seat, die, none, again } = s.g.ev;
     drawBadges({ ...s, g: { ...s.g, turn: seat, stage: 'busy' } });
     const box = document.querySelector(`#badges [data-seat="${seat}"]`); box.classList.add('rolling');
-    for (let i = 0; i < 7; i++) { drawDie(seat, 1 + Math.floor(Math.random() * 6)); Sound.play('rattle'); await new Promise(r => setTimeout(r, 70)); }
+    Sound.play('dice');
+    for (let i = 0; i < 12; i++) { drawDie(seat, 1 + Math.floor(Math.random() * 6)); await new Promise(r => setTimeout(r, 70)); }
     box.classList.remove('rolling'); drawDie(seat, die); if (die === 6) Sound.play('six');
     if (none && seat === mySeat()) toast(T(again ? (die === 6 ? 'Geen zet mogelijk. Wel nog een keer gooien.' : 'Geen 6. Je mag nog een keer.') : 'Geen zet mogelijk.'), 1700);
     await new Promise(r => setTimeout(r, none ? 750 : 400)); // even laten zien wat er gegooid is

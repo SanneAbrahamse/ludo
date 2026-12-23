@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let audio = null, on = true;
-  const wake = () => { if (!audio && window.AudioContext) audio = new AudioContext(); if (audio && audio.state === 'suspended') audio.resume(); };
+  const wake = () => { if (!audio && window.AudioContext) { audio = new AudioContext(); loadClips(); } if (audio && audio.state === 'suspended') audio.resume(); };
   addEventListener('pointerdown', wake); addEventListener('keydown', wake);
 
   function env(at, len, vol, attack = .004) { // volumeverloop, direct op de uitgang
@@ -37,9 +37,33 @@
     s.connect(b).connect(env(at, len, vol, len * .15)); s.start(t);
   }
 
+  // Dobbelsteen op een houten tafel: tikken die steeds sneller en zachter op elkaar volgen
+  function dice() {
+    let at = 0, gap = .13 + Math.random() * .03, vol = .55;
+    for (let i = 0; i < 9; i++) {
+      const f = 1900 + Math.random() * 1300;
+      hiss(at, .014, 'bandpass', 3200 + Math.random() * 1500, 2400, vol * 1.5);
+      osc('sine', f, f, at, .022, env(at, .022, vol * .45, .001)); osc('sine', f * 1.63, f * 1.63, at, .014, env(at, .014, vol * .25, .001));
+      osc('sine', 230, 170, at, .05, env(at, .05, vol * .5, .002)); // het hout van de tafel
+      at += gap * (.85 + Math.random() * .3); gap *= .78; vol *= .82;
+    }
+  }
+  // Opgenomen geluiden naast index.html. Ontbreekt een bestand, dan klinkt het gemaakte geluid.
+  const FILES = { dice: ['dobbelsteen.mp3', .6], stab: ['gespiesd.mp3', .9] }, clips = {};
+  function loadClips() {
+    for (const k in FILES) fetch(FILES[k][0]).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => audio.decodeAudioData(b)).then(c => { clips[k] = c; }).catch(() => {});
+  }
+  function playClip(k) {
+    // stilte aan het begin overslaan, en na anderhalve seconde uitdoven
+    const c = clips[k], vol = FILES[k][1], d = c.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++;
+    const s = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime;
+    s.buffer = c; g.gain.value = vol; g.gain.setValueAtTime(vol, t + 1.2); g.gain.linearRampToValueAtTime(0, t + 1.5);
+    s.connect(g).connect(audio.destination); s.start(t, i / c.sampleRate, 1.5);
+  }
+
   const SOUNDS = {
     step: () => { const f = 210 + Math.random() * 40; wood(f, 0, .3); },                         // hoefje op hout
-    rattle: () => wood(650 + Math.random() * 500, 0, .16),                                       // dobbelsteen in de beker
+    dice,
     six: () => { brass(523, 0, .1); brass(784, .11, .28); },                                     // ta-daa
     horn: () => [[392, 0, .13], [392, .15, .13], [523, .3, .2], [659, .52, .55], [523, .52, .55]].forEach(n => brass(...n)), // uit het kasteel
     crown: () => { [[523, 0, .12], [523, .14, .12], [523, .28, .12], [698, .42, .3], [659, .74, .14], [698, .9, .7], [523, .9, .7], [880, .9, .7]].forEach(n => brass(...n, .1)); drum(75, .9, .5, .5); },
@@ -53,5 +77,5 @@
     pop: () => { wood(420, 0, .25); wood(630, .08, .25); },
     moan: () => { brass(233, 0, .24, .12, 226); brass(220, .26, .24, .12, 213); brass(208, .52, .75, .13, 175, 45); } // wah, wah, waaah
   };
-  window.Sound = { get on() { return on; }, set on(v) { on = v; }, names: Object.keys(SOUNDS), play(kind = 'step') { if (on && audio) SOUNDS[kind](); } };
+  window.Sound = { get on() { return on; }, set on(v) { on = v; }, names: Object.keys(SOUNDS), play(kind = 'step') { if (on && audio) clips[kind] ? playClip(kind) : SOUNDS[kind](); } };
 })();
