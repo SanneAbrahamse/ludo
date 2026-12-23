@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ludo</title>
+<meta name="description" content="Speel Ludo online met vrienden. Deel de link en begin.">
+<meta name="theme-color" content="#2196ff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e80505'/%3E%3Cpath d='M6 24L4 9l7 6 5-9 5 9 7-6-2 15z' fill='%23ffd21a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="board"></div>
+
+<div id="hud" hidden>
+  <nav class="tools">
+    <button class="round" id="btn-home" aria-label="Spel verlaten"><svg viewBox="0 0 24 24"><path d="M12 3L2.5 11.5H5V21h5v-6h4v6h5v-9.500h2.500z" fill="#fff" stroke="#fff" stroke-linejoin="round"/></svg></button>
+    <button class="round" id="btn-sound" aria-label="Geluid"></button>
+  </nav>
+  <div id="badges"></div>
+  <p id="status" role="status"></p>
+</div>
+<div id="toast" role="alert" hidden></div>
+
+<main id="overlay">
+  <section class="panel" id="screen-start">
+    <button id="btn-lang" data-lang aria-label="Switch to English"><svg class="uk" viewBox="0 0 60 36" aria-hidden="true"><path fill="#012169" d="M0 0h60v36H0z"/><path d="M0 0l60 36M60 0L0 36" stroke="#fff" stroke-width="7.2"/><path d="M0 0l60 36M60 0L0 36" stroke="#c8102e" stroke-width="2.6"/><path d="M30 0v36M0 18h60" stroke="#fff" stroke-width="12"/><path d="M30 0v36M0 18h60" stroke="#c8102e" stroke-width="7.2"/></svg><svg class="nl" viewBox="0 0 60 36" aria-hidden="true"><path fill="#fff" d="M0 0h60v36H0z"/><path fill="#ae1c28" d="M0 0h60v12H0z"/><path fill="#21468b" d="M0 24h60v12H0z"/></svg></button>
+    <h1>Ludo</h1>
+    <label>Hoe heet je?<input id="name" maxlength="14" required autocomplete="nickname" placeholder="Bijvoorbeeld Sanne"></label>
+    <div id="invited" hidden>
+      <button class="big red" id="btn-join-link"></button>
+      <button class="link" id="btn-not-link">Liever iets anders</button>
+    </div>
+    <div id="choices">
+      <button class="big red" id="btn-create">Nieuw spel met vrienden</button>
+      <form id="join-form"><input id="code" maxlength="5" placeholder="Spelcode" aria-label="Spelcode" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="big blue">Meedoen</button></form>
+      <button class="big green" id="btn-local">Tegen de computer</button>
+    </div>
+    <button class="link" data-help>Speluitleg</button>
+  </section>
+
+  <section class="panel" id="screen-wait" hidden>
+    <h2>Verbinden met spel <span id="wait-code"></span></h2>
+    <p id="wait-text">Even geduld.</p>
+    <button class="link" id="btn-wait-back">Terug</button>
+  </section>
+
+  <section class="panel wide" id="screen-lobby" hidden>
+    <div id="invite"><p>Laat anderen meedoen met deze code of link</p>
+      <div class="row"><strong id="room-code"></strong><button class="big blue" id="btn-share">Deel link</button></div></div>
+    <ul id="seats"></ul>
+    <button class="big red" id="btn-start">Start het spel</button>
+    <p id="lobby-wait"></p>
+    <div class="row"><button class="link" data-help>Speluitleg</button><button class="link" id="btn-lobby-leave">Verlaten</button></div>
+  </section>
+
+  <section class="panel" id="screen-done" hidden>
+    <h2 id="done-title"></h2>
+    <ol id="ranking"></ol>
+    <button class="big red" id="btn-again">Nog een keer</button>
+    <p id="done-wait"></p>
+    <button class="link" id="btn-done-leave">Verlaten</button>
+  </section>
+</main>
+
+<dialog id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Speluitleg</h2>
+  <ul>
+    <li><span class="pic" data-pic="crown"></span><p><b>Het doel</b>Breng als eerste je vier ridders het bord rond en naar de kroon. Daar moet je precies uitkomen.</p></li>
+    <li><span class="pic" data-pic="die"></span><p><b>Gooien</b>Klik in je beurt op je dobbelsteen. Heb je geen of maar één ridder op het bord, dan rolt hij vanzelf.</p></li>
+    <li><span class="pic" data-pic="knight"></span><p><b>Opzetten</b>Met een 6 mag je een ridder uit je kasteel halen, of met een andere ridder lopen. Heb je niemand op het bord, dan mag je tot drie keer gooien.</p></li>
+    <li><span class="pic" data-pic="enemy"></span><p><b>Slaan</b>Kom je op het veld van een ander? Dan moet die terug naar het kasteel. Staan er meer ridders van die speler, dan gaan ze allemaal.</p></li>
+    <li><span class="pic" data-pic="shield"></span><p><b>Veilig</b>Op een veld met een schild kan niemand je slaan. Ook alle startvelden zijn veilig.</p></li>
+    <li><span class="pic" data-pic="again"></span><p><b>Nog een beurt</b>Na een 6 mag je nog een keer gooien, en ook als je iemand hebt geslagen.</p></li>
+  </ul>
+  <button class="big red" id="help-close">Begrepen</button>
+</dialog>
+
+<dialog id="ask"><p id="ask-text"></p><div class="row"><button class="big grey" id="ask-no">Annuleren</button><button class="big red" id="ask-yes"></button></div></dialog>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/board.js"></script>
+<script src="js/net.js"></script>
+<script src="js/host.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
