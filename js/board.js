@@ -214,7 +214,6 @@
       const wd = 9 + 9 * Math.abs(Math.sin(a));
       o += `<rect x="${(mx - wd).toFixed(1)}" y="${(my - 172).toFixed(1)}" width="${(2 * wd).toFixed(1)}" height="28" rx="3" fill="${my > 0 ? '#a3b2d3' : '#8291b3'}"/><rect x="${(mx - wd).toFixed(1)}" y="${(my - 178).toFixed(1)}" width="${(2 * wd).toFixed(1)}" height="11" rx="4" fill="#d8e2f6"/>`;
     });
-    o += `<rect x="-3" y="-262" width="6" height="116" rx="3" fill="#3b1708"/><path class="flag" d="M-3,-258q-26,-14 -56,2l14,20l-10,22q26,-14 52,-2z" fill="${c.main}"/>`;
     return o + '</g>';
   }
 

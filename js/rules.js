@@ -30,7 +30,7 @@
   function newGame(seats, opts) {
     const g = {
       pawns: seats.map(s => s.kind === 'none' ? [] : Array(opts.pawns).fill(BASE)),
-      dice: [1, 1, 1, 1], stage: 'roll', moves: [], tries: 0, rank: [], turn: 0,
+      dice: [1, 1, 1, 1], stage: 'roll', moves: [], rank: [], turn: 0,
       ev: { n: 1, type: 'start' }
     };
     const playing = [0, 1, 2, 3].filter(i => g.pawns[i].length);
@@ -75,7 +75,7 @@
   const active = g => [0, 1, 2, 3].filter(i => g.pawns[i].length && !g.rank.includes(i));
 
   function nextTurn(g) {
-    g.tries = 0; g.stage = 'roll'; g.moves = [];
+    g.stage = 'roll'; g.moves = [];
     const a = active(g);
     if (!a.length) return;
     do { g.turn = (g.turn + 1) % 4; } while (!a.includes(g.turn));
@@ -84,12 +84,11 @@
   function roll(g, opts, die) {
     if (g.stage !== 'roll') return false;
     const seat = g.turn;
-    g.dice[seat] = die; g.tries++;
+    g.dice[seat] = die;
     const moves = legalMoves(g, opts, seat, die);
     g.ev = { n: g.ev.n + 1, type: 'roll', seat, die, none: !moves.length, again: false };
     if (moves.length) { g.stage = 'move'; g.moves = moves; return true; }
-    const stuck = g.pawns[seat].every(p => p === BASE || p === CROWN);
-    if (die === 6 || (stuck && g.tries < 3)) { g.ev.again = true; return true; }
+    if (die === 6) { g.ev.again = true; return true; }
     nextTurn(g);
     return true;
   }
@@ -115,8 +114,7 @@
       const left = active(g);
       if (left.length <= 1) { g.rank.push(...left); g.over = true; return true; }
       nextTurn(g);
-    } else if (die === 6 || hits.length) g.tries = 0; // na een 6 of na slaan nog een keer
-    else nextTurn(g);
+    } else if (die !== 6 && !hits.length && to !== CROWN) nextTurn(g); // na een 6, slaan of binnenkomen nog een keer
     return true;
   }
 

@@ -48,7 +48,12 @@
     for (const s of ['start', 'wait', 'lobby', 'done']) $('screen-' + s).hidden = s !== name;
     $('overlay').hidden = !name; $('hud').hidden = !(name === null || name === 'done');
   }
-  const mySeat = () => state ? state.seats.findIndex(x => x.cid === cid) : -1;
+  const mySeat = () => state ? state.seats.findIndex(x => x.cid === cid && !x.extra) : -1;
+  // Op een apparaat kunnen meer mensen spelen: dan noemen we namen in plaats van "jij"
+  const mine = i => !!state && !!state.seats[i] && state.seats[i].cid === cid;
+  const shared = () => state.seats.some(x => x.cid === cid && x.extra);
+  const isYou = i => mine(i) && !shared();
+  const myColor = () => { const n = +store.get('kleur'); return n >= 0 && n < 4 ? n : 0; };
   const isHost = () => !!host;
   const send = m => host ? host.act(cid, m) : net && net.send({ ...m, cid });
 
@@ -66,7 +71,7 @@
   function startHost(opts) {
     reset(); room = opts.room || '';
     if (!opts.local) { setHash(room); lock('leiding-' + room); }
-    host = new Host({ ...opts, cid, name: myName(), onState: receive });
+    host = new Host({ ...opts, cid, name: myName(), color: myColor(), onState: receive });
     online = !!opts.local || host.net.online;
     host.onStatus = o => { online = o; status(); lobbyNote(); };
     host.commit();
@@ -82,7 +87,7 @@
       if (m.t === 'state' && m.s && m.s.room === room) { lastState = Date.now(); receive(m.s); }
       else if (m.t === 'end') { reset(); setHash(''); home(); toast(T('De spelleider heeft het spel gestopt.'), 5000); }
     }, o => { online = o; status(); });
-    const hi = () => { lastHi = Date.now(); net && net.send({ t: 'hi', cid, name }); };
+    const hi = () => { lastHi = Date.now(); net && net.send({ t: 'hi', cid, name, color: myColor() }); };
     net.onready = hi; net.hi = hi;
   }
   function reset() {
@@ -126,13 +131,13 @@
     if (state && state.g) ready();
   }
   function ready() { // animaties klaar: wie mag er iets doen?
-    const g = state.g, me = mySeat();
+    const g = state.g;
     if (state.phase === 'done') return drawDone();
     if (!$('overlay').hidden) screen(null);
-    board.setMovable(me, g.turn === me && g.stage === 'move' && g.moves.length > 1 ? g.moves : []);
+    board.setMovable(g.turn, mine(g.turn) && g.stage === 'move' && g.moves.length > 1 ? g.moves : []);
     drawBadges(state); status();
   }
-  const myRoll = () => state && state.phase === 'play' && !busy && state.g.turn === mySeat() && state.g.stage === 'roll';
+  const myRoll = () => state && state.phase === 'play' && !busy && mine(state.g.turn) && state.g.stage === 'roll';
   // sent onthoudt welke beurt al verstuurd is; na 2,5 seconde zonder antwoord mag het opnieuw
   function once() { const n = state.g.ev.n; if (sent && sent.n === n && Date.now() - sent.t < 2500) return false; sent = { n, t: Date.now() }; return true; }
   function rollDie() { if (myRoll() && once()) send({ t: 'roll', n: state.g.ev.n }); }
@@ -145,22 +150,22 @@
     d.textContent = ''; for (let i = 0; i < 9; i++) d.append(el('i', PIPS[n].includes(i) ? 'on' : ''));
   }
   async function rollAnim(s) {
-    const { seat, die, none, again } = s.g.ev;
+    const { seat, die, none } = s.g.ev, stuck = s.g.pawns[seat].every(p => p === R.BASE || p === R.CROWN);
     drawBadges({ ...s, g: { ...s.g, turn: seat, stage: 'busy' } });
     const box = document.querySelector(`#badges [data-seat="${seat}"]`); box.classList.add('rolling');
     Sound.play('dice');
     for (let i = 0; i < 12; i++) { drawDie(seat, 1 + Math.floor(Math.random() * 6)); await new Promise(r => setTimeout(r, 70)); }
     box.classList.remove('rolling'); drawDie(seat, die); if (die === 6) Sound.play('six');
-    if (none && seat === mySeat()) toast(T(again ? (die === 6 ? 'Geen zet mogelijk. Wel nog een keer gooien.' : 'Geen 6. Je mag nog een keer.') : 'Geen zet mogelijk.'), 1700);
+    if (none && mine(seat) && !stuck) toast(T(die === 6 ? 'Geen zet mogelijk. Wel nog een keer gooien.' : 'Geen zet mogelijk.'), 1700);
     await new Promise(r => setTimeout(r, none ? 750 : 400)); // even laten zien wat er gegooid is
   }
   function moveNote(s) {
-    const { seat, to, finished } = s.g.ev, me = mySeat(), n = i => s.seats[i].name;
-    if (finished) toast(seat === me ? T('Al je ridders zijn binnen!') : T('{naam} heeft alle ridders binnen.', { naam: n(seat) }));
+    const { seat, to, finished } = s.g.ev, n = i => s.seats[i].name;
+    if (finished) toast(isYou(seat) ? T('Al je ridders zijn binnen!') : T('{naam} heeft alle ridders binnen.', { naam: n(seat) }));
     if (to === R.CROWN) Sound.play('crown');
   }
   function drawBadges(s) {
-    const g = s.g, me = s.seats.findIndex(x => x.cid === cid), wrap = $('badges');
+    const g = s.g, wrap = $('badges');
     s.seats.forEach((x, i) => {
       let b = wrap.querySelector(`[data-seat="${i}"]`);
       if (x.kind === 'none') { if (b) b.remove(); return; }
@@ -171,14 +176,14 @@
       }
       const turn = s.phase === 'play' && g.turn === i;
       b.classList.toggle('turn', turn);
-      const can = turn && i === me && g.stage === 'roll' && !busy; b.classList.toggle('go', can);
-      b.classList.toggle('mine', i === me);
+      const can = turn && x.cid === cid && g.stage === 'roll' && !busy; b.classList.toggle('go', can);
+      b.classList.toggle('mine', x.cid === cid);
       b.querySelector('.tag').textContent = x.name;
       b.querySelector('.disc').setAttribute('aria-label', can ? T('Gooi de dobbelsteen') : T('Dobbelsteen van {naam}: {n}', { naam: x.name, n: g.dice[i] }));
     });
   }
   function clickBadge(i) {
-    if (i === mySeat()) return rollDie();
+    if (mine(i)) { if (state.g.turn === i) rollDie(); return; }
     const x = state.seats[i];
     if (mySeat() < 0 && x.kind === 'bot' && !state.local) ask(T('Wil je de plek van {naam} overnemen?', { naam: x.name }), T('Overnemen'), () => send({ t: 'sit', seat: i, name: myName() }));
   }
@@ -187,37 +192,60 @@
     const g = state.g, me = mySeat(), x = state.seats[g.turn], p = $('status'); let t;
     if (!online && !state.local) t = T('Verbinding kwijt. We proberen het opnieuw.');
     else if (!host && Date.now() - lastState > 14000) t = T('De spelleider is even weg. Het spel gaat verder zodra die terug is.');
-    else if (g.turn === me) t = R.autoRoll(g) ? T('Jij bent. De dobbelsteen rolt vanzelf') : g.stage === 'roll' ? (g.ev.seat === me && g.ev.n > 1 ? T('Gooi nog een keer') : T('Jij bent. Klik op je dobbelsteen')) : g.moves.length > 1 ? T('Kies een ridder') : '';
+    else if (mine(g.turn) && shared()) {
+      const naam = x.name;
+      t = R.autoRoll(g) ? T('{naam}: de dobbelsteen rolt vanzelf', { naam }) : g.stage === 'roll' ? (g.ev.seat === g.turn && g.ev.n > 1 ? T('{naam}: gooi nog een keer', { naam }) : T('{naam}: klik op je dobbelsteen', { naam })) : g.moves.length > 1 ? T('{naam}: kies een ridder', { naam }) : '';
+    } else if (g.turn === me) t = R.autoRoll(g) ? T('Jij bent. De dobbelsteen rolt vanzelf') : g.stage === 'roll' ? (g.ev.seat === me && g.ev.n > 1 ? T('Gooi nog een keer') : T('Jij bent. Klik op je dobbelsteen')) : g.moves.length > 1 ? T('Kies een ridder') : '';
     else if (me < 0) t = state.seats.some(q => q.kind === 'bot') ? T('Je kijkt mee. Tik op een computer om mee te spelen.') : T('Je kijkt mee.');
     else t = T('{naam} is aan de beurt', { naam: x.name });
     if (p.textContent !== t) p.textContent = t;
-    p.hidden = !t; p.classList.toggle('me', g.turn === me);
+    p.hidden = !t; p.classList.toggle('me', mine(g.turn));
   }
 
   /* ---------- lobby en einde ---------- */
   function drawLobby() {
     const s = state, h = isHost(), me = mySeat();
     $('invite').hidden = s.local; $('room-code').textContent = s.room;
-    const ul = $('seats'); ul.textContent = '';
+    // kleur kiezen kan zolang geen andere speler die heeft
+    const bar = $('colors'); bar.hidden = me < 0; bar.querySelectorAll('button').forEach(b => b.remove());
     s.seats.forEach((x, i) => {
-      const li = el('li', x.kind === 'none' ? 'empty' : ''); li.style.setProperty('--c', C[i].main);
-      li.append(el('span', 'dot'), el('span', 'who', (x.kind === 'none' ? T('Leeg') : x.name) + (i === me ? ` (${T('jij')})` : '')));
-      if (h && x.kind === 'human' && i !== me) { const b = el('button', 'small', T('Verwijder')); b.onclick = () => host.toBot(i, true); li.append(b); }
-      else if (h && x.kind !== 'human') { const b = el('button', 'small', T(x.kind === 'bot' ? 'Maak leeg' : 'Computer erbij')); b.onclick = () => host.setSeat(i, x.kind === 'bot' ? 'none' : 'bot'); li.append(b); }
-      ul.append(li);
+      const b = el('button', '', i === me ? '✓' : ''); b.style.setProperty('--c', C[i].main);
+      b.setAttribute('aria-label', T(C[i].name)); b.title = T(C[i].name); b.setAttribute('aria-pressed', i === me);
+      b.disabled = i !== me && x.kind === 'human' && x.cid !== cid;
+      b.onclick = () => { if (i !== me) { store.set('kleur', i); send({ t: 'color', seat: i }); } };
+      bar.append(b);
+    });
+    const ul = $('seats'); while (ul.children.length < 4) ul.append(el('li'));
+    s.seats.forEach((x, i) => {
+      // alleen opnieuw tekenen als er iets verandert, zodat je rustig een naam kunt typen
+      const li = ul.children[i], edit = h && x.extra, key = JSON.stringify([s.room, s.hostCid, x.kind, edit || x.name, i === me, h, Lang.get()]);
+      if (li.dataset.key === key) { const q = li.querySelector('input'); if (q && q !== document.activeElement) q.value = x.name; return; }
+      li.dataset.key = key; li.textContent = ''; li.className = x.kind === 'none' ? 'empty' : ''; li.style.setProperty('--c', C[i].main); li.append(el('span', 'dot'));
+      if (edit) {
+        const q = el('input'); q.maxLength = 14; q.value = x.name; q.autocomplete = 'off'; q.setAttribute('aria-label', T('Naam van speler'));
+        q.onfocus = () => q.select(); q.oninput = () => host.rename(i, q.value.trim() || T('Speler {n}', { n: i + 1 })); li.append(q);
+      } else li.append(el('span', 'who', (x.kind === 'none' ? T('Leeg') : x.name) + (i === me ? ` (${T('jij')})` : '')));
+      if (h && x.kind === 'human' && !x.extra && i !== me) { const b = el('button', 'small', T('Verwijder')); b.onclick = () => host.toBot(i, true); li.append(b); }
+      else if (h && i !== me) {
+        const q = el('select'); q.setAttribute('aria-label', T('Wie speelt met deze kleur?'));
+        for (const [v, t] of [['bot', 'Computer'], ['extra', 'Speler hier'], ['none', 'Leeg']]) { const o = el('option', '', T(t)); o.value = v; q.append(o); }
+        q.value = x.extra ? 'extra' : x.kind;
+        q.onchange = () => { host.setSeat(i, q.value, T('Speler {n}', { n: i + 1 })); const f = q.value === 'extra' && li.querySelector('input'); if (f) f.focus(); };
+        li.append(q);
+      }
     });
     $('btn-start').hidden = !h; $('btn-start').disabled = s.seats.filter(x => x.kind !== 'none').length < 2;
     lobbyNote();
   }
   function lobbyNote() {
     if (!state || state.phase !== 'lobby') return;
-    const hs = state.seats.find(x => x.cid === state.hostCid);
+    const hs = state.seats.find(x => x.cid === state.hostCid && !x.extra);
     $('lobby-wait').textContent = !online && !state.local ? T('Verbinding maken…') : isHost() ? (state.local ? '' : T('Wie de link opent, neemt de plek van een computer in. Laat dit tabblad open: jouw browser leidt het spel.'))
       : mySeat() < 0 ? T('Er is geen plek vrij. Je kunt wel meekijken.') : T('Wachten tot {naam} start.', { naam: hs ? hs.name : T('de spelleider') });
   }
   function drawDone() {
-    const s = state, me = mySeat(), w = s.g.rank[0];
-    $('done-title').textContent = w === me ? T('Je hebt gewonnen!') : T('{naam} wint!', { naam: s.seats[w].name });
+    const s = state, w = s.g.rank[0];
+    $('done-title').textContent = isYou(w) ? T('Je hebt gewonnen!') : T('{naam} wint!', { naam: s.seats[w].name });
     const ol = $('ranking'); ol.textContent = '';
     s.g.rank.forEach(i => { const li = el('li'); li.style.setProperty('--c', C[i].main); li.append(el('span', 'dot'), el('span', 'who', s.seats[i].name)); ol.append(li); });
     $('btn-again').hidden = !isHost(); $('done-wait').textContent = isHost() ? '' : T('Wachten tot de spelleider een nieuw spel start.');
@@ -233,6 +261,7 @@
   $('name').oninput = () => $('name').classList.remove('missing');
   $('btn-create').onclick = () => named() && startHost({ room: newCode() });
   $('btn-local').onclick = () => named() && startHost({ local: true });
+  $('btn-same').onclick = () => named() && startHost({ local: true, second: T('Speler {n}', { n: 2 }) });
   $('join-form').onsubmit = e => { e.preventDefault(); join($('code').value); };
   $('btn-join-link').onclick = () => join(location.hash.slice(1));
   $('btn-not-link').onclick = () => { setHash(''); home(); };

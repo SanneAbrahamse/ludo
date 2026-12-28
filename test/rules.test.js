@@ -17,10 +17,9 @@ for (let s = 0; s < 4; s++) for (let p = 0; p < 68; p++) {
   assert.strictEqual(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1);
 }
 
-// Drie pogingen als alles in het kasteel staat
+// Alles in het kasteel: een worp per beurt
 let g = R.newGame(seats(2), opts); g.turn = 0;
-R.roll(g, opts, 1); R.roll(g, opts, 2); assert.strictEqual(g.turn, 0);
-R.roll(g, opts, 3); assert.strictEqual(g.turn, 1);
+R.roll(g, opts, 1); assert.strictEqual(g.turn, 1);
 
 // Een 6 zet een pion op en geeft nog een beurt
 g = R.newGame(seats(2), opts); g.turn = 0;
@@ -58,6 +57,11 @@ g = R.newGame(seats(2), opts); g.pawns[0] = [67, 69, 69, 69];
 assert.deepStrictEqual(R.legalMoves(g, opts, 0, 3), []);
 assert.deepStrictEqual(R.legalMoves(g, opts, 0, 2), [0]);
 assert.deepStrictEqual(R.legalMoves(g, { ...opts, exact: false }, 0, 3), [0]);
+
+// Een ridder binnen geeft nog een beurt, behalve als het de laatste was
+g = R.newGame(seats(3), opts); g.turn = 0; g.pawns[0] = [67, 5, -1, -1];
+R.roll(g, opts, 2); R.move(g, opts, 0); assert.strictEqual(g.pawns[0][0], 69); assert.strictEqual(g.turn, 0); assert.strictEqual(g.stage, 'roll');
+g.pawns[0] = [67, 69, 69, 69]; R.roll(g, opts, 2); R.move(g, opts, 0); assert.deepStrictEqual(g.rank, [0]); assert.strictEqual(g.turn, 1);
 
 // Duizenden complete potjes: nooit vastlopen
 let turns = 0, games = 0;
