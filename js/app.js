@@ -123,9 +123,11 @@
       board.setMovable(-1, []);
       if (shown !== null && g.ev.n === shown + 1 && !document.hidden && queue.length < 4) {
         if (g.ev.type === 'roll') await rollAnim(s); else if (g.ev.type === 'move') { await board.animateMove(g.ev, Sound.play); moveNote(s); }
-        board.setPawns(g.pawns);
-      } else if (g.ev.n !== shown) { board.setPawns(g.pawns); for (let i = 0; i < 4; i++) drawDie(i, g.dice[i]); }
+        board.setPawns(g.pawns, g.rank);
+      } else if (g.ev.n !== shown) { board.setPawns(g.pawns, g.rank); for (let i = 0; i < 4; i++) drawDie(i, g.dice[i]); }
+      const won = s.phase === 'done' && g.ev.n === shown + 1 && !document.hidden;
       shown = g.ev.n; drawBadges(s);
+      if (won) await new Promise(r => setTimeout(r, 2200)); // eerst even de beker laten zien
     }
     busy = false;
     if (state && state.g) ready();
@@ -134,7 +136,7 @@
     const g = state.g;
     if (state.phase === 'done') return drawDone();
     if (!$('overlay').hidden) screen(null);
-    board.setMovable(g.turn, mine(g.turn) && g.stage === 'move' && g.moves.length > 1 ? g.moves : []);
+    board.setMovable(g.turn, mine(g.turn) && g.stage === 'move' ? g.moves : []);
     drawBadges(state); status();
   }
   const myRoll = () => state && state.phase === 'play' && !busy && mine(state.g.turn) && state.g.stage === 'roll';
@@ -174,12 +176,16 @@
         const d = el('button', 'disc'); d.append(el('span', 'die')); d.onclick = () => clickBadge(i);
         b.append(el('div', 'tag'), d); wrap.append(b); drawDie(i, g.dice[i]);
       }
-      const turn = s.phase === 'play' && g.turn === i;
+      const turn = s.phase === 'play' && g.turn === i, cup = Board.place(g, i), d = b.querySelector('.disc');
+      if (+(d.dataset.cup || 0) !== cup) { // beker ook in het vakje, want op een telefoon is niet elk kasteel in beeld
+        d.dataset.cup = cup; const q = d.querySelector('.cup-pic'); if (q) q.remove();
+        if (cup) { const c = el('span', 'cup-pic'); c.innerHTML = Board.pics.cups[cup - 1]; d.append(c); }
+      }
       b.classList.toggle('turn', turn);
       const can = turn && x.cid === cid && g.stage === 'roll' && !busy; b.classList.toggle('go', can);
       b.classList.toggle('mine', x.cid === cid);
       b.querySelector('.tag').textContent = x.name;
-      b.querySelector('.disc').setAttribute('aria-label', can ? T('Gooi de dobbelsteen') : T('Dobbelsteen van {naam}: {n}', { naam: x.name, n: g.dice[i] }));
+      b.querySelector('.disc').setAttribute('aria-label', can ? T('Gooi de dobbelsteen') : cup ? T('{naam}: plaats {n}', { naam: x.name, n: cup }) : T('Dobbelsteen van {naam}: {n}', { naam: x.name, n: g.dice[i] }));
     });
   }
   function clickBadge(i) {
@@ -194,8 +200,8 @@
     else if (!host && Date.now() - lastState > 14000) t = T('De spelleider is even weg. Het spel gaat verder zodra die terug is.');
     else if (mine(g.turn) && shared()) {
       const naam = x.name;
-      t = R.autoRoll(g) ? T('{naam}: de dobbelsteen rolt vanzelf', { naam }) : g.stage === 'roll' ? (g.ev.seat === g.turn && g.ev.n > 1 ? T('{naam}: gooi nog een keer', { naam }) : T('{naam}: klik op je dobbelsteen', { naam })) : g.moves.length > 1 ? T('{naam}: kies een ridder', { naam }) : '';
-    } else if (g.turn === me) t = R.autoRoll(g) ? T('Jij bent. De dobbelsteen rolt vanzelf') : g.stage === 'roll' ? (g.ev.seat === me && g.ev.n > 1 ? T('Gooi nog een keer') : T('Jij bent. Klik op je dobbelsteen')) : g.moves.length > 1 ? T('Kies een ridder') : '';
+      t = g.stage === 'roll' ? (g.ev.seat === g.turn && g.ev.n > 1 ? T('{naam}: gooi nog een keer', { naam }) : T('{naam}: klik op je dobbelsteen', { naam })) : T('{naam}: kies een ridder', { naam });
+    } else if (g.turn === me) t = g.stage === 'roll' ? (g.ev.seat === me && g.ev.n > 1 ? T('Gooi nog een keer') : T('Jij bent. Klik op je dobbelsteen')) : T('Kies een ridder');
     else if (me < 0) t = state.seats.some(q => q.kind === 'bot') ? T('Je kijkt mee. Tik op een computer om mee te spelen.') : T('Je kijkt mee.');
     else t = T('{naam} is aan de beurt', { naam: x.name });
     if (p.textContent !== t) p.textContent = t;
@@ -247,7 +253,7 @@
     const s = state, w = s.g.rank[0];
     $('done-title').textContent = isYou(w) ? T('Je hebt gewonnen!') : T('{naam} wint!', { naam: s.seats[w].name });
     const ol = $('ranking'); ol.textContent = '';
-    s.g.rank.forEach(i => { const li = el('li'); li.style.setProperty('--c', C[i].main); li.append(el('span', 'dot'), el('span', 'who', s.seats[i].name)); ol.append(li); });
+    s.g.rank.forEach(i => { const li = el('li'); li.style.setProperty('--c', C[i].main); li.append(el('span', 'dot'), el('span', 'who', s.seats[i].name)); const cup = Board.place(s.g, i); if (cup) { const c = el('span', 'cup-pic'); c.innerHTML = Board.pics.cups[cup - 1]; li.append(c); } ol.append(li); });
     $('btn-again').hidden = !isHost(); $('done-wait').textContent = isHost() ? '' : T('Wachten tot de spelleider een nieuw spel start.');
     $('status').hidden = true; screen('done');
   }

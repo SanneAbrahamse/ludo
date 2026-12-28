@@ -23,15 +23,12 @@ R.roll(g, opts, 1); assert.strictEqual(g.turn, 1);
 
 // Een 6 zet een pion op en geeft nog een beurt
 g = R.newGame(seats(2), opts); g.turn = 0;
-assert(R.autoRoll(g));
 R.roll(g, opts, 6); assert.deepStrictEqual(g.moves, [0]);
 R.move(g, opts, 0); assert.strictEqual(g.pawns[0][0], 0); assert.strictEqual(g.turn, 0);
-assert(R.autoRoll(g));
 
 // Loopt er al een pion, dan is opzetten een keuze
 R.roll(g, opts, 6); assert.deepStrictEqual(g.moves, [0, 1]);
 R.move(g, opts, 3); assert.deepStrictEqual(g.pawns[0], [0, -1, -1, 0]); // samen op een veld mag
-assert(!R.autoRoll(g));
 R.roll(g, opts, 3); assert.deepStrictEqual(g.moves, [0]); // gestapeld = een keuze
 g = R.newGame(seats(2), opts);
 

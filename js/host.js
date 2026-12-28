@@ -31,14 +31,12 @@
       this.onState(JSON.parse(JSON.stringify(this.s)));
     }
 
-    // Moet er vanzelf iets gebeuren (computer, vanzelf gooien, maar een mogelijke zet)?
+    // Alleen de computer speelt vanzelf; mensen gooien en lopen altijd zelf
     schedule() {
       const { g, phase, seats } = this.s; this.due = 0;
       if (phase !== 'play') return;
       const seat = seats[g.turn], t = Date.now() + Board.duration(g.ev);
       if (seat.kind === 'bot') this.due = t + 550;
-      else if (g.stage === 'move' && g.moves.length === 1) this.due = t + 250;
-      else if (R.autoRoll(g)) this.due = t + 650;
     }
 
     tick() {

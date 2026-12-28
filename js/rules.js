@@ -59,9 +59,6 @@
     return ps.map((_, i) => i).filter(i => target(g, opts, seat, i, die) !== null && ps.indexOf(ps[i]) === i);
   }
 
-  // Met geen of een pion op het bord valt er niets te kiezen: dan rolt de dobbelsteen vanzelf
-  const autoRoll = g => g.stage === 'roll' && g.pawns[g.turn].filter(p => p !== BASE && p !== CROWN).length <= 1;
-
   function hitsAt(g, opts, seat, to) {
     const hits = [];
     if (!onTrack(to)) return hits;
@@ -149,6 +146,6 @@
     return best;
   }
 
-  const api = { BASE, LAST, CROWN, QUARTER, SAFE_CELL, PATH, rot, cellOf, absCell, newGame, legalMoves, canMove, autoRoll, target, hitsAt, isSafe, roll, move, botMove, active };
+  const api = { BASE, LAST, CROWN, QUARTER, SAFE_CELL, PATH, rot, cellOf, absCell, newGame, legalMoves, canMove, target, hitsAt, isSafe, roll, move, botMove, active };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
 })(this);

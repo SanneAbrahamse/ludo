@@ -230,6 +230,20 @@
     return o;
   }
 
+  // Beker voor plaats 1, 2 of 3: goud, zilver, brons. De voet staat op (0,0).
+  const METAL = [['#ffc91f', '#fff0a0', '#c98500', '#6b4300'], ['#c3ccda', '#ffffff', '#8390a6', '#36425a'], ['#d8874a', '#ffc79c', '#97501f', '#4f2407']];
+  function trophy(n) {
+    const [m, hi, lo, ink] = METAL[n - 1];
+    return `<path d="M-46,-6v16a46,20 0 0 0 92,0v-16z" fill="#4b3a68"/><ellipse cy="-6" rx="46" ry="20" fill="#7a62a8"/>
+      <path d="M-30,-14v8a30,12 0 0 0 60,0v-8z" fill="${lo}"/><ellipse cy="-14" rx="30" ry="12" fill="${m}"/>
+      <path d="M-9,-58h18l5,42q-14,8 -28,0z" fill="${lo}"/><ellipse cy="-56" rx="17" ry="8" fill="${m}"/>
+      <g fill="none" stroke="${lo}" stroke-width="11" stroke-linecap="round"><path d="M-48,-142q-34,2 -28,32q6,24 40,28"/><path d="M48,-142q34,2 28,32q-6,24 -40,28"/></g>
+      <path d="M-54,-158q0,86 40,102h28q40,-16 40,-102z" fill="${m}" stroke="${lo}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M-42,-146q2,58 22,78q-8,-34 -6,-76z" fill="${hi}" opacity=".85"/>
+      <ellipse cy="-158" rx="54" ry="17" fill="${lo}"/><ellipse cy="-161" rx="54" ry="17" fill="none" stroke="${hi}" stroke-width="6"/>
+      <text y="-84" text-anchor="middle" font-family="Fredoka, 'Trebuchet MS', sans-serif" font-weight="700" font-size="62" fill="${ink}" stroke="${hi}" stroke-width="7" stroke-linejoin="round" paint-order="stroke">${n}</text>`;
+  }
+
   function knight(c, s) {
     const skin = '#ffcfae', trim = s === 3 ? '#e08a00' : c.light;
     return `<ellipse class="shadow" rx="30" ry="15" fill="#000" opacity=".28"/><ellipse class="halo" rx="46" ry="26"/>
@@ -277,7 +291,7 @@
       if (this.pawns) this.pawns.flat().forEach(p => this.place(p, p.u, p.v, 0, p.k));
     }
 
-    setPawns(pawns) {
+    setPawns(pawns, rank = []) {
       pawns.forEach((ps, s) => {
         while (this.pawns[s].length > ps.length) { const p = this.pawns[s].pop(); p.gone = true; p.el.remove(); }
         while (this.pawns[s].length < ps.length) this.pawns[s].push(this.makePawn(s, this.pawns[s].length));
@@ -285,6 +299,24 @@
       });
       this.clearFx();
       this.layout();
+      this.setTrophies(rank);
+    }
+
+    // Wie alle ridders binnen heeft, krijgt een beker in het lege kasteel
+    setTrophies(rank) {
+      this.cups = this.cups || [null, null, null, null];
+      this.pawns.forEach((ps, s) => {
+        const n = Board.place({ pawns: ps.length ? { [s]: ps.map(p => p.pos) } : {}, rank }, s), old = this.cups[s];
+        if ((old ? old.n : 0) === n) return;
+        if (old) { old.el.remove(); this.props.splice(this.props.indexOf(old), 1); this.cups[s] = null; }
+        if (!n) return;
+        const [u, v] = castleCenter(s), el = document.createElementNS(NS, 'g'), d = u - v;
+        el.setAttribute('transform', `translate(${X(u, v).toFixed(1)},${(Y(u, v) + 8).toFixed(1)}) scale(1.15)`);
+        el.innerHTML = `<g class="cup">${trophy(n)}</g>`;
+        let i = this.props.findIndex(q => q.d > d); if (i < 0) i = this.props.length;
+        this.layer.insertBefore(el, i < this.props.length ? this.props[i].el : null);
+        this.props.splice(i, 0, this.cups[s] = { d, el, n });
+      });
     }
 
     makePawn(s, i) {
@@ -522,9 +554,15 @@
   // Hoe lang duurt een gebeurtenis op het scherm? De spelleider wacht daarop.
   Board.duration = ev => ev.type === 'roll' ? (ev.none ? 1680 : 1330) : ev.type === 'move'
     ? (ev.from === R.BASE ? 720 : (ev.to - ev.from) * 200) + (ev.hits.length ? [2250, 2550, 2350, 2700][ev.fx || 0] : 0) + 150 : 300;
-  // Losse plaatjes voor de speluitleg
+  // Plaats 1, 2 of 3 voor wie echt klaar is; anders 0
+  Board.place = (g, s) => {
+    const i = g.rank.indexOf(s), ps = g.pawns[s];
+    return i >= 0 && i < 3 && ps && ps.length && ps.every(p => p === R.CROWN) ? i + 1 : 0;
+  };
+  // Losse plaatjes voor de speluitleg en de vakjes van de spelers
   const pic = (box, html) => `<svg viewBox="${box}" aria-hidden="true">${html}</svg>`;
   Board.pics = {
+    cups: [1, 2, 3].map(n => pic('-86 -184 172 216', trophy(n))),
     crown: pic('-85 -232 170 170', crown()),
     knight: pic('-75 -152 150 165', `<g class="pawn">${knight(COLORS[0], 0)}</g>`),
     enemy: pic('-75 -150 150 165', `<g class="pawn" transform="translate(6,-10) rotate(62 0 -50)">${knight(COLORS[1], 1)}</g>`),
